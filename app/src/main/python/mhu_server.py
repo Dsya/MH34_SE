@@ -256,7 +256,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mu)}
   <div class="bar"><i id="chbar"></i></div><small id="chcnt"></small>
   <div id="chlist"></div>
  </div>
- <div class="card"><small>Ketuk talisman untuk mengubah skill, poin (boleh negatif), slot, dan rarity. Perubahan baru berlaku di file setelah Simpan/Unduh. Menghapus talisman menggeser yang setelahnya; kalau talisman yang terpasang ikut bergeser, pasang ulang di game. Skill yang namanya tampil sebagai &ldquo;Skill 0x..&rdquo; adalah ID yang belum diketahui namanya; ID bisa diketik langsung (hex).</small></div>
+ <div class="card"><small>Ketuk talisman untuk mengubah skill, poin (boleh negatif), slot, dan rarity. Perubahan baru berlaku di file setelah Simpan/Unduh. Menghapus talisman menggeser yang setelahnya; kalau talisman yang terpasang ikut bergeser, pasang ulang di game. Semua 126 skill (ID 01-7E) sudah ada namanya; ID juga bisa diketik langsung (hex).</small></div>
 </div>
 <div class="dock" id="selbar" hidden><div class="in"><b id="selc"></b><input id="n2" type="number" min="1" max="99" value="99"><button id="seladd">Tambah</button><button id="selx" class="g">Batal</button></div></div>
 <div class="dock" id="replbar" hidden><div class="in"><b id="replt"></b><button id="replx" class="g">Batal</button></div></div>
@@ -382,7 +382,7 @@ $('ad').onclick=()=>{try{add(parseIds($('ids').value),cnt1($('n1')))}catch(x){ms
 
 /* ---------- tab Talisman (MH3U) ---------- */
 let charms=[],SK={},CHMAX=406,ccur=-1,chq='';
-const PRE=[['Auto-Guard +10 / Guard +15',[0x25,10,0x23,15]],['Evade Dist +15 / Evasion +15',[0x20,15,0x1F,15]],['Wide-Range +20 / FastCharge +10',[0x52,20,0x11,10]],['Attack +20 / Defense +20',[0x0B,20,0x0C,20]],['Gluttony +15 / Carving +15',[0x55,15,0x60,15]]];
+const PRE=[['Auto-Guard +10 / Guard +15',[0x25,10,0x23,15]],['Evade Dist +15 / Evasion +15',[0x20,15,0x1F,15]],['Wide-Range +20 / FastCharge +10',[0x52,20,0x11,10]],['Attack +20 / Defense +20',[0x0B,20,0x0C,20]],['Gluttony +15 / Carving +15',[0x55,15,0x60,15]],['Sharpness +15 / Handicraft +15',[0x32,15,0x33,15]],['Expert +15 / Attack +15',[0x12,15,0x0B,15]],['Normal S+ +15 / Pierce S+ +15',[0x40,15,0x41,15]],['Gathering +15 / Carving +15',[0x5A,15,0x60,15]],['Guts +15 / Spirit +15',[0x76,15,0x70,15]]];
 const CH3=()=>$('t3').hidden?undefined:charms;
 const hx=n=>n.toString(16).toUpperCase().padStart(2,'0');
 const skn=id=>id===0?'(kosong)':(SK[id]||('Skill 0x'+hx(id)+' (?)'));
@@ -393,7 +393,7 @@ function renderCh(){
  charms.forEach((c,i)=>{const t=skn(c[2])+' '+skn(c[4]);if(q&&!t.toLowerCase().includes(q)&&String(i+1)!==q)return;
   h+='<button class="chr" data-i="'+i+'"><span class="chn">#'+(i+1)+'</span><span class="chs"><b>'+esc(skn(c[2]))+' '+sgn(c[3])+'</b>'+(c[4]?'<br>'+esc(skn(c[4]))+' '+sgn(c[5]):'')+'</span><span class="chm">R'+c[1]+' · '+c[0]+' slot</span></button>'});
  $('chlist').innerHTML=h||'<p class="mu">Tidak ada talisman yang cocok.</p>'}
-function skOpts(){let o='<option value="0">(kosong)</option>';Object.entries(SK).sort((a,b)=>a[1].localeCompare(b[1])).forEach(([k,v])=>o+='<option value="'+k+'">'+esc(v)+'</option>');return o}
+function skOpts(){let o='<option value="0">(kosong)</option>';Object.entries(SK).sort((a,b)=>a[0]-b[0]).forEach(([k,v])=>o+='<option value="'+k+'">'+hx(+k)+' · '+esc(v)+'</option>');return o}
 function updCs(){const c=charms[ccur];if(!c)return;
  [1,2].forEach(k=>{const id=c[k*2];$('cs'+k).innerHTML=skOpts()+((id&&!SK[id])?'<option value="'+id+'">'+esc(skn(id))+'</option>':'');$('cs'+k).value=id;$('ci'+k).value=hx(id);$('cp'+k).value=c[k*2+1]});
  $('csl').value=c[0];$('cra').value=c[1];$('cht').textContent='Talisman #'+(ccur+1);$('chd').textContent=(c[6]>=0?'Sudah ada di save':'Baru, belum tersimpan');

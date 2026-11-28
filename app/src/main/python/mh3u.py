@@ -1800,19 +1800,41 @@ CH_END = 0x2CEC   # setelah ini ada data lain; area kosong di antara talisman te
 CH_MAX = (CH_END - CH_BASE) // CH_STEP
 CH_TYPE = 6
 
-# ID skill (hex) -> nama. Sumber: tabel MH3U di FearLess Cheat Engine; ID lain di save (0x2A-0x4D, 0x62 ke atas) belum diketahui namanya.
+# ID skill (hex) -> nama. Lengkap 0x01-0x7E (126 skill). ID = urutan baris skills.txt (data MH3U Save Editor GUI) + 1; sudah dicocokkan dengan
+# tabel FearLess Cheat Engine untuk 60 ID yang sebelumnya diketahui.
 SKILLS3 = {
-    0x01: "Torso Up", 0x02: "Poison", 0x03: "Paralysis", 0x04: "Sleep", 0x05: "Stun", 0x06: "Mud/Snow",
-    0x07: "Antiseptic", 0x08: "Def Lock", 0x09: "Dungmaster", 0x0A: "Biology", 0x0B: "Attack", 0x0C: "Defense",
-    0x0D: "Health", 0x0E: "Rec Speed", 0x0F: "Protection", 0x10: "Sheathing", 0x11: "FastCharge", 0x12: "Expert",
-    0x13: "Tenderizer", 0x14: "Destroyer", 0x15: "KO", 0x16: "Stam Drain", 0x17: "Constitutn", 0x18: "Hearing",
-    0x19: "Wind Res", 0x1A: "Tremor Res", 0x1B: "Heat Res", 0x1C: "Cold Res", 0x1D: "Stamina", 0x1E: "Stam Recov",
-    0x1F: "Evasion", 0x20: "Evade Dist", 0x21: "Dive Dist", 0x22: "Sense", 0x23: "Guard", 0x24: "Guard Up",
-    0x25: "Auto-Guard", 0x26: "Status", 0x27: "Fire Atk", 0x28: "Water Atk", 0x29: "ThunderAtk",
-    0x4E: "Maestro", 0x4F: "Artillery", 0x50: "Bomb Boost", 0x51: "Rec Level", 0x52: "Wide-Range",
-    0x53: "LastingPwr", 0x54: "Hunger", 0x55: "Gluttony", 0x56: "Eating", 0x57: "Carnivore", 0x58: "Combo Rate",
-    0x59: "Combo Plus", 0x5A: "Gathering", 0x5B: "Spd Gather", 0x5C: "Whim", 0x5D: "Honey", 0x5E: "Charmer",
-    0x5F: "Fate", 0x60: "Carving", 0x61: "Tranquilzr",
+    0x01: "Torso Up", 0x02: "Poison", 0x03: "Paralysis", 0x04: "Sleep",
+    0x05: "Stun", 0x06: "Mud/Snow", 0x07: "Antiseptic", 0x08: "Def Lock",
+    0x09: "Dungmaster", 0x0A: "Biology", 0x0B: "Attack", 0x0C: "Defense",
+    0x0D: "Health", 0x0E: "Rec Speed", 0x0F: "Protection", 0x10: "Sheathing",
+    0x11: "FastCharge", 0x12: "Expert", 0x13: "Tenderizer", 0x14: "Destroyer",
+    0x15: "KO", 0x16: "Stam Drain", 0x17: "Constitutn", 0x18: "Hearing",
+    0x19: "Wind Res", 0x1A: "Tremor Res", 0x1B: "Heat Res", 0x1C: "Cold Res",
+    0x1D: "Stamina", 0x1E: "Stam Recov", 0x1F: "Evasion", 0x20: "Evade Dist",
+    0x21: "Dive Dist", 0x22: "Sense", 0x23: "Guard", 0x24: "Guard Up",
+    0x25: "Auto-Guard", 0x26: "Status", 0x27: "Fire Atk", 0x28: "Water Atk",
+    0x29: "ThunderAtk", 0x2A: "Ice Atk", 0x2B: "Dragon Atk", 0x2C: "Elemental",
+    0x2D: "Fire Res", 0x2E: "Water Res", 0x2F: "Thunder Res", 0x30: "Ice Res",
+    0x31: "Dragon Res", 0x32: "Sharpness", 0x33: "Handicraft", 0x34: "Fencing",
+    0x35: "Sharpener", 0x36: "Crit Draw", 0x37: "PunishDraw", 0x38: "Reload Spd",
+    0x39: "Loading", 0x3A: "Rapid Fire", 0x3B: "Recoil", 0x3C: "Precision",
+    0x3D: "Normal Up", 0x3E: "Pierce Up", 0x3F: "Pellet Up", 0x40: "Normal S +",
+    0x41: "Pierce S +", 0x42: "Pellet S +", 0x43: "Crag S +", 0x44: "Clust S +",
+    0x45: "Slicing S +", 0x46: "Slime S +", 0x47: "Poison C +", 0x48: "Para C +",
+    0x49: "Sleep C +", 0x4A: "Power C +", 0x4B: "C. Range C +", 0x4C: "Exhaust C +",
+    0x4D: "Slime C +", 0x4E: "Maestro", 0x4F: "Artillery", 0x50: "Bomb Boost",
+    0x51: "Rec Level", 0x52: "Wide-Range", 0x53: "LastingPwr", 0x54: "Hunger",
+    0x55: "Gluttony", 0x56: "Eating", 0x57: "Carnivore", 0x58: "Combo Rate",
+    0x59: "Combo Plus", 0x5A: "Gathering", 0x5B: "Spd Gather", 0x5C: "Whim",
+    0x5D: "Honey", 0x5E: "Charmer", 0x5F: "Fate", 0x60: "Carving",
+    0x61: "Tranquilzr", 0x62: "Perception", 0x63: "Psychic", 0x64: "Transportr",
+    0x65: "Ranger", 0x66: "Anti-Theft", 0x67: "SpeedSetup", 0x68: "Flame Aura",
+    0x69: "Oxygen", 0x6A: "CurrentRes", 0x6B: "Swimming", 0x6C: "Sea Legs",
+    0x6D: "Potential", 0x6E: "Survivor", 0x6F: "Gloves Off", 0x70: "Spirit",
+    0x71: "Unscathed", 0x72: "FreeElemnt", 0x73: "Blight Res", 0x74: "Status Res",
+    0x75: "Unshakable", 0x76: "Guts", 0x77: "Edgemaster", 0x78: "SteadyHand",
+    0x79: "Fury", 0x7A: "TeamPlayer", 0x7B: "TeamLeader", 0x7C: "Map",
+    0x7D: "Fishing", 0x7E: "BBQ",
 }
 
 
