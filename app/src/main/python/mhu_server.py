@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-mhu_server.py - MH34U Saved Editor: editor save MH4U + MH3U (item box & zenny) dengan antarmuka web (jalan di Termux)
+mhu_server.py - MH34U Saved Editor: editor save MH4U + MH3U (item box, zenny; MH3U juga talisman) dengan antarmuka web (jalan di Termux)
 
 Susunan file (taruh dalam satu folder bersama folder icon/):
   mhu_server.py  server web + tampilan; memilih modul game dari ukuran file save
@@ -73,7 +73,10 @@ class H(BaseHTTPRequestHandler):
         ok = ST["plain"] is not None
         mod = MOD() if ok else mh4u
         meta = mod.meta_ui()
-        return {"loaded": ok, "fname": ST["fname"], "canSave": bool(ST["path"]),
+        ch = {}
+        if ok and ST["game"] == "mh3u":
+            ch = {"charms": mod.read_charms(ST["plain"]), "skills": {str(k): v for k, v in mod.SKILLS3.items()}, "chmax": mod.CH_MAX}
+        return {**ch, "loaded": ok, "fname": ST["fname"], "canSave": bool(ST["path"]),
                 "game": ST["game"], "gname": mod.NAME, "maxs": mod.SLOTS, "maxid": mod.MAXID,
                 "slots": mod.read_box(ST["plain"]) if ok else [], "names": mod.names_ui(),
                 "zenny": mod.read_zenny(ST["plain"]) if ok else 0, "zmax": ZENNY_MAX,
@@ -115,7 +118,10 @@ class H(BaseHTTPRequestHandler):
                     if ST["plain"] is None:
                         raise ValueError("Belum ada file dimuat.")
                     req = json.loads(self.body())
-                    out = MOD().build(ST["plain"], req["slots"], req.get("zenny"))
+                    kw = {}
+                    if ST["game"] == "mh3u" and req.get("charms") is not None:
+                        kw["charms"] = req["charms"]
+                    out = MOD().build(ST["plain"], req["slots"], req.get("zenny"), **kw)
                     if u.path == "/api/export":
                         self.send(200, out, "application/octet-stream")
                     else:
@@ -197,6 +203,11 @@ button.cell.f:hover,button.cell.t:hover{border-color:var(--ac)}button.cell.f:act
 .step button{padding:8px 10px;min-width:44px}
 #msg{position:fixed;left:10px;right:10px;top:10px;z-index:60;max-width:760px;margin:auto;padding:10px 12px;border-radius:11px;background:var(--card);border:1px solid var(--bd);box-shadow:0 6px 24px rgba(0,0,0,.4);display:none}
 details{margin:8px 0}summary{cursor:pointer;color:var(--mu)}
+.chr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:5px 0;padding:9px 11px;background:linear-gradient(180deg,var(--cell2),var(--cell));color:var(--tx);border:1px solid var(--bd);font-weight:400;border-radius:11px}
+.chr:hover{border-color:var(--ac)}.chn{flex:none;min-width:34px;color:var(--mu);font:700 12px ui-monospace,monospace}
+.chs{flex:1;min-width:0;line-height:1.3}.chm{flex:none;font-size:12px;color:var(--mu);text-align:right}
+.fld{display:flex;flex-direction:column;gap:3px;flex:1;min-width:110px}.fld small{font-size:12px}
+.sh.cs{max-width:480px;max-height:92vh;overflow:auto}#cw{color:var(--bad);min-height:1.2em}
 </style></head><body>
 <div id="msg"></div>
 <div class="top"><div class="logo"><img src="/icon/MH4U-Box_Icon_Yellow.png" alt="" style="image-rendering:pixelated"></div>
@@ -210,7 +221,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mu)}
 <div class="card" id="g3" hidden><small>Mode MH3U: item box dan zenny bisa diedit. Nama item MH3U sudah bawaan; ID di sini = ID yang tersimpan di file save (daftar nama sudah disesuaikan dengan screenshot game). Ikon memakai set MH4U (kategori + warna dipilih otomatis), jadi bisa sedikit berbeda dari ikon asli game; item tanpa ikon yang cocok tampil sebagai lencana teks. Entri bernama DUMMY adalah slot kosong di data game: jangan dipakai.</small></div>
 <div class="card"><div class="r"><b class="f">Zenny</b><input id="zn" type="number" min="0" max="9999999" inputmode="numeric" style="width:150px;text-align:right"><button id="zmx" class="g">Maks</button></div>
 <small>Batas game 9.999.999. Nilai lebih besar ditolak.</small></div>
-<div class="tabs"><button id="t1" class="on">Isi Box</button><button id="t2">Tambah Item</button></div>
+<div class="tabs"><button id="t1" class="on">Isi Box</button><button id="t2">Tambah Item</button><button id="t3" hidden>Talisman</button></div>
 
 <div id="p1">
  <div class="card">
@@ -239,6 +250,14 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mu)}
 </div>
 </div>
 
+<div id="p3" hidden>
+ <div class="card">
+  <div class="r"><input id="chq" class="f" placeholder="Cari skill atau nomor (mis. guard, 12)"><button id="chadd">+ Baru</button></div>
+  <div class="bar"><i id="chbar"></i></div><small id="chcnt"></small>
+  <div id="chlist"></div>
+ </div>
+ <div class="card"><small>Ketuk talisman untuk mengubah skill, poin (boleh negatif), slot, dan rarity. Perubahan baru berlaku di file setelah Simpan/Unduh. Menghapus talisman menggeser yang setelahnya; kalau talisman yang terpasang ikut bergeser, pasang ulang di game. Skill yang namanya tampil sebagai &ldquo;Skill 0x..&rdquo; adalah ID yang belum diketahui namanya; ID bisa diketik langsung (hex).</small></div>
+</div>
 <div class="dock" id="selbar" hidden><div class="in"><b id="selc"></b><input id="n2" type="number" min="1" max="99" value="99"><button id="seladd">Tambah</button><button id="selx" class="g">Batal</button></div></div>
 <div class="dock" id="replbar" hidden><div class="in"><b id="replt"></b><button id="replx" class="g">Batal</button></div></div>
 
@@ -247,6 +266,19 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mu)}
  <div class="step"><button class="g" data-d="-10">−10</button><button class="g" data-d="-1">−1</button><input id="sc" type="number" min="1" max="99" inputmode="numeric"><button class="g" data-d="1">+1</button><button class="g" data-d="10">+10</button></div>
  <div class="r"><button id="s99" class="g f">Maks (99)</button><button id="srep" class="g f">Ganti item</button></div>
  <div class="r"><button id="sdel" class="d f">Hapus dari box</button><button id="sok" class="f">Selesai</button></div>
+</div></div>
+
+<div class="sheet" id="csheet" hidden><div class="sh cs">
+ <h2 id="cht"></h2><small id="chd"></small>
+ <div class="r"><div class="fld"><small>Skill 1</small><select id="cs1"></select></div><div class="fld" style="flex:none;min-width:0;width:72px"><small>ID (hex)</small><input id="ci1" maxlength="2" style="text-align:center"></div></div>
+ <div class="step" style="margin:8px 0"><button class="g" data-c="1" data-d="-5">−5</button><button class="g" data-c="1" data-d="-1">−1</button><input id="cp1" type="number" min="-127" max="127" inputmode="numeric"><button class="g" data-c="1" data-d="1">+1</button><button class="g" data-c="1" data-d="5">+5</button></div>
+ <div class="r"><div class="fld"><small>Skill 2</small><select id="cs2"></select></div><div class="fld" style="flex:none;min-width:0;width:72px"><small>ID (hex)</small><input id="ci2" maxlength="2" style="text-align:center"></div></div>
+ <div class="step" style="margin:8px 0"><button class="g" data-c="2" data-d="-5">−5</button><button class="g" data-c="2" data-d="-1">−1</button><input id="cp2" type="number" min="-127" max="127" inputmode="numeric"><button class="g" data-c="2" data-d="1">+1</button><button class="g" data-c="2" data-d="5">+5</button></div>
+ <div class="r"><div class="fld"><small>Slot dekorasi</small><select id="csl"><option>0</option><option>1</option><option>2</option><option>3</option></select></div>
+  <div class="fld"><small>Rarity</small><select id="cra"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></div></div>
+ <div class="r"><select id="cpre" class="f"></select><button id="capp" class="g">Pakai preset</button></div>
+ <small id="cw"></small>
+ <div class="r"><button id="cdup" class="g f">Duplikat</button><button id="cdel" class="d f">Hapus</button><button id="cok" class="f">Selesai</button></div>
 </div></div>
 
 <script>
@@ -266,7 +298,7 @@ async function api(p,opt){const r=await fetch(p,opt);if(!r.ok){let e='Gagal';try
 function setDirty(){dirty=true;$('fn').textContent=fname+' •'}
 function setMeta(s){names=s.names||names;ic=s.ic||ic;gr=s.gr||gr;if(s.groups){GM={};s.groups.forEach(g=>GM[g[0]]={l:g[1],s:g[2],c:g[3]});GL=s.groups}}
 function apply(s){setMeta(s);if(!s.loaded)return;slots=s.slots;zenny=s.zenny||0;$('zn').value=zenny;MAXS=s.maxs||1400;MAXID=s.maxid||1935;$('mx').textContent=MAXID;$('ttl').textContent='MH34U Saved Editor';$('g3').hidden=s.game!=='mh3u';document.querySelector('#p2 details').open=false;can=s.canSave;fname=s.fname||'user1';dirty=false;
- $('ld').hidden=true;$('app').hidden=false;$('dl').hidden=false;render();renderCat()}
+ $('ld').hidden=true;$('app').hidden=false;$('dl').hidden=false;$('t3').hidden=s.game!=='mh3u';charms=s.charms||[];SK=s.skills||{};CHMAX=s.chmax||406;if(s.game!=='mh3u')tab(1);render();renderCat();renderCh()}
 
 /* ---------- tab Isi Box ---------- */
 function boxIdx(){const q=flt.trim().toLowerCase();if(!q)return null;const o=[];
@@ -347,18 +379,57 @@ function parseIds(t){const o=[];for(const p of t.split(',')){const s=p.trim();if
  const a=+m[1],b=m[2]?+m[2]:a;if(a<1||b>MAXID||a>b)throw new Error('ID harus 1-'+MAXID);for(let i=a;i<=b;i++)o.push(i);if(o.length>MAXS)throw new Error('Terlalu banyak')}return o}
 $('ad').onclick=()=>{try{add(parseIds($('ids').value),cnt1($('n1')))}catch(x){msg(x.message,1)}};
 
+
+/* ---------- tab Talisman (MH3U) ---------- */
+let charms=[],SK={},CHMAX=406,ccur=-1,chq='';
+const PRE=[['Auto-Guard +10 / Guard +15',[0x25,10,0x23,15]],['Evade Dist +15 / Evasion +15',[0x20,15,0x1F,15]],['Wide-Range +20 / FastCharge +10',[0x52,20,0x11,10]],['Attack +20 / Defense +20',[0x0B,20,0x0C,20]],['Gluttony +15 / Carving +15',[0x55,15,0x60,15]]];
+const CH3=()=>$('t3').hidden?undefined:charms;
+const hx=n=>n.toString(16).toUpperCase().padStart(2,'0');
+const skn=id=>id===0?'(kosong)':(SK[id]||('Skill 0x'+hx(id)+' (?)'));
+const sgn=p=>(p>0?'+':'')+p;
+function renderCh(){
+ $('chcnt').textContent=charms.length+' / '+CHMAX+' talisman';$('chbar').style.width=(charms.length/CHMAX*100)+'%';
+ const q=chq.trim().toLowerCase();let h='';
+ charms.forEach((c,i)=>{const t=skn(c[2])+' '+skn(c[4]);if(q&&!t.toLowerCase().includes(q)&&String(i+1)!==q)return;
+  h+='<button class="chr" data-i="'+i+'"><span class="chn">#'+(i+1)+'</span><span class="chs"><b>'+esc(skn(c[2]))+' '+sgn(c[3])+'</b>'+(c[4]?'<br>'+esc(skn(c[4]))+' '+sgn(c[5]):'')+'</span><span class="chm">R'+c[1]+' · '+c[0]+' slot</span></button>'});
+ $('chlist').innerHTML=h||'<p class="mu">Tidak ada talisman yang cocok.</p>'}
+function skOpts(){let o='<option value="0">(kosong)</option>';Object.entries(SK).sort((a,b)=>a[1].localeCompare(b[1])).forEach(([k,v])=>o+='<option value="'+k+'">'+esc(v)+'</option>');return o}
+function updCs(){const c=charms[ccur];if(!c)return;
+ [1,2].forEach(k=>{const id=c[k*2];$('cs'+k).innerHTML=skOpts()+((id&&!SK[id])?'<option value="'+id+'">'+esc(skn(id))+'</option>':'');$('cs'+k).value=id;$('ci'+k).value=hx(id);$('cp'+k).value=c[k*2+1]});
+ $('csl').value=c[0];$('cra').value=c[1];$('cht').textContent='Talisman #'+(ccur+1);$('chd').textContent=(c[6]>=0?'Sudah ada di save':'Baru, belum tersimpan');
+ $('cw').textContent=(Math.abs(c[3])>20||Math.abs(c[5])>20)?'Poin di atas 20 belum diuji di game; kalau talisman aneh, kembalikan ke nilai wajar.':'';renderCh()}
+function openCs(i){ccur=i;$('cpre').innerHTML=PRE.map((p,k)=>'<option value="'+k+'">'+esc(p[0])+'</option>').join('');updCs();$('csheet').hidden=false}
+function closeCs(){$('csheet').hidden=true;ccur=-1}
+function setSk(k,id){const c=charms[ccur];c[k*2]=id;if(id===0)c[k*2+1]=0;else if(c[k*2+1]===0)c[k*2+1]=10;setDirty();updCs()}
+function setPt(k,v){const c=charms[ccur];v=Math.min(127,Math.max(-127,parseInt(v)||0));c[k*2+1]=v;setDirty();updCs()}
+[1,2].forEach(k=>{
+ $('cs'+k).onchange=e=>setSk(k,+e.target.value);
+ $('ci'+k).onchange=e=>{const t=e.target.value.trim();if(!/^[0-9a-fA-F]{1,2}$/.test(t)){msg('ID skill: hex 00-FF.',1);updCs();return}setSk(k,parseInt(t,16))};
+ $('cp'+k).onchange=e=>setPt(k,e.target.value)});
+document.querySelectorAll('#csheet .step [data-c]').forEach(b=>b.onclick=()=>{const k=+b.dataset.c;setPt(k,charms[ccur][k*2+1]+ +b.dataset.d)});
+$('csl').onchange=e=>{charms[ccur][0]=+e.target.value;setDirty();updCs()};
+$('cra').onchange=e=>{charms[ccur][1]=+e.target.value;setDirty();updCs()};
+$('capp').onclick=()=>{const p=PRE[+$('cpre').value][1],c=charms[ccur];c[2]=p[0];c[3]=p[1];c[4]=p[2];c[5]=p[3];setDirty();updCs()};
+$('cok').onclick=closeCs;$('csheet').addEventListener('click',e=>{if(e.target===$('csheet'))closeCs()});
+$('cdup').onclick=()=>{if(charms.length>=CHMAX){msg('Talisman penuh.',1);return}const c=charms[ccur].slice();c[6]=-1;charms.push(c);setDirty();openCs(charms.length-1);msg('Diduplikat jadi #'+charms.length)};
+$('cdel').onclick=()=>{if(!confirm('Hapus talisman #'+(ccur+1)+'? Talisman setelahnya bergeser satu nomor; kalau yang terpasang ikut bergeser, pasang ulang di game.'))return;charms.splice(ccur,1);closeCs();setDirty();renderCh()};
+$('chadd').onclick=()=>{if(charms.length>=CHMAX){msg('Talisman penuh ('+CHMAX+').',1);return}charms.push([0,10,0x25,10,0x23,15,-1]);setDirty();openCs(charms.length-1)};
+$('chq').oninput=e=>{chq=e.target.value;renderCh()};
+$('chlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openCs(+b.dataset.i)});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeCs()});
+
 /* ---------- zenny ---------- */
 function setZ(v){v=Math.min(ZMAX,Math.max(0,parseInt(v)||0));zenny=v;$('zn').value=v;setDirty()}
 $('zn').onchange=e=>setZ(e.target.value);$('zmx').onclick=()=>setZ(ZMAX);
 
 /* ---------- umum ---------- */
-function tab(n){$('p1').hidden=n!==1;$('p2').hidden=n!==2;$('t1').className=n===1?'on':'';$('t2').className=n===2?'on':'';
+function tab(n){$('p1').hidden=n!==1;$('p2').hidden=n!==2;$('p3').hidden=n!==3;$('t1').className=n===1?'on':'';$('t2').className=n===2?'on':'';$('t3').className=n===3?'on':'';
  if(n===1&&repl>=0){repl=-1}renderBars();scrollTo(0,0)}
-$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
 $('fl').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api('/api/load?name='+encodeURIComponent(f.name),{method:'POST',body:await f.arrayBuffer()});apply(await r.json());msg('File dimuat.')}catch(x){msg(x.message,1)}};
 $('nf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api('/api/names',{method:'POST',body:await f.text()});setMeta(await r.json());render();renderCat();msg('Nama dimuat: '+names.length)}catch(x){msg(x.message,1)}};
-$('sv').onclick=async()=>{try{const r=await api('/api/save',{method:'POST',body:JSON.stringify({slots,zenny})});const j=await r.json();dirty=false;render();msg('Tersimpan. Backup: '+j.backup)}catch(x){msg(x.message,1)}};
-$('dl').onclick=async()=>{try{const r=await api('/api/export',{method:'POST',body:JSON.stringify({slots,zenny})});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fname;a.click();dirty=false;render();msg('File diunduh.')}catch(x){msg(x.message,1)}};
+$('sv').onclick=async()=>{try{const r=await api('/api/save',{method:'POST',body:JSON.stringify({slots,zenny,charms:CH3()})});const j=await r.json();charms.forEach((c,i)=>c[6]=i);dirty=false;render();msg('Tersimpan. Backup: '+j.backup)}catch(x){msg(x.message,1)}};
+$('dl').onclick=async()=>{try{const r=await api('/api/export',{method:'POST',body:JSON.stringify({slots,zenny,charms:CH3()})});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fname;a.click();dirty=false;render();msg('File diunduh.')}catch(x){msg(x.message,1)}};
 window.onbeforeunload=()=>dirty?'x':undefined;
 api('/api/state').then(r=>r.json()).then(apply);
 </script></body></html>"""

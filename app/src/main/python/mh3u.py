@@ -1788,6 +1788,90 @@ def build_meta3():
     META3["ic"], META3["gr"] = ic, gr
 
 
+
+# ------------------------------------------------------------ Talisman ---
+# Talisman ada di box peralatan: blok 16 byte berurutan mulai CH_BASE (riset dari save asli + screenshot game).
+#   byte 0 = tipe (06 = talisman) | 1 = jumlah slot (0-3) | 2 = rarity (10 = RARE 10) | 3 = 00
+#   byte 4,5 = skill 1 (ID, poin bertanda) | 6,7 = skill 2 (ID, poin bertanda) | 8-15 = 00
+# Poin negatif disimpan sebagai 256 - nilai (mis. -2 = FE). Daftar talisman berhenti di blok pertama yang bertipe bukan 06.
+CH_BASE = 0x138C
+CH_STEP = 16
+CH_END = 0x2CEC   # setelah ini ada data lain; area kosong di antara talisman terakhir dan batas ini
+CH_MAX = (CH_END - CH_BASE) // CH_STEP
+CH_TYPE = 6
+
+# ID skill (hex) -> nama. Sumber: tabel MH3U di FearLess Cheat Engine; ID lain di save (0x2A-0x4D, 0x62 ke atas) belum diketahui namanya.
+SKILLS3 = {
+    0x01: "Torso Up", 0x02: "Poison", 0x03: "Paralysis", 0x04: "Sleep", 0x05: "Stun", 0x06: "Mud/Snow",
+    0x07: "Antiseptic", 0x08: "Def Lock", 0x09: "Dungmaster", 0x0A: "Biology", 0x0B: "Attack", 0x0C: "Defense",
+    0x0D: "Health", 0x0E: "Rec Speed", 0x0F: "Protection", 0x10: "Sheathing", 0x11: "FastCharge", 0x12: "Expert",
+    0x13: "Tenderizer", 0x14: "Destroyer", 0x15: "KO", 0x16: "Stam Drain", 0x17: "Constitutn", 0x18: "Hearing",
+    0x19: "Wind Res", 0x1A: "Tremor Res", 0x1B: "Heat Res", 0x1C: "Cold Res", 0x1D: "Stamina", 0x1E: "Stam Recov",
+    0x1F: "Evasion", 0x20: "Evade Dist", 0x21: "Dive Dist", 0x22: "Sense", 0x23: "Guard", 0x24: "Guard Up",
+    0x25: "Auto-Guard", 0x26: "Status", 0x27: "Fire Atk", 0x28: "Water Atk", 0x29: "ThunderAtk",
+    0x4E: "Maestro", 0x4F: "Artillery", 0x50: "Bomb Boost", 0x51: "Rec Level", 0x52: "Wide-Range",
+    0x53: "LastingPwr", 0x54: "Hunger", 0x55: "Gluttony", 0x56: "Eating", 0x57: "Carnivore", 0x58: "Combo Rate",
+    0x59: "Combo Plus", 0x5A: "Gathering", 0x5B: "Spd Gather", 0x5C: "Whim", 0x5D: "Honey", 0x5E: "Charmer",
+    0x5F: "Fate", 0x60: "Carving", 0x61: "Tranquilzr",
+}
+
+
+def _s8(v):
+    return v - 256 if v > 127 else v
+
+
+def read_charms(plain):
+    """Daftar talisman: [slot, rarity, skill1, poin1, skill2, poin2, indeks_asli]."""
+    out = []
+    for i in range(CH_MAX):
+        o = CH_BASE + i * CH_STEP
+        if plain[o] != CH_TYPE:
+            break
+        out.append([plain[o + 1], plain[o + 2], plain[o + 4], _s8(plain[o + 5]), plain[o + 6], _s8(plain[o + 7]), i])
+    return out
+
+
+def clean_charms(charms):
+    if not isinstance(charms, list) or len(charms) > CH_MAX:
+        raise ValueError("Talisman maksimal %d." % CH_MAX)
+    res = []
+    for n, c in enumerate(charms):
+        try:
+            sl, ra, s1, p1, s2, p2 = [int(x) for x in c[:6]]
+            o = int(c[6]) if len(c) > 6 else -1
+        except (TypeError, ValueError):
+            raise ValueError("Talisman %d: data tidak valid." % (n + 1))
+        if not 0 <= sl <= 3:
+            raise ValueError("Talisman %d: slot harus 0-3." % (n + 1))
+        if not 1 <= ra <= 10:
+            raise ValueError("Talisman %d: rarity harus 1-10." % (n + 1))
+        if not (0 <= s1 <= 255 and 0 <= s2 <= 255):
+            raise ValueError("Talisman %d: ID skill harus 0-255." % (n + 1))
+        if not (-127 <= p1 <= 127 and -127 <= p2 <= 127):
+            raise ValueError("Talisman %d: poin skill harus -127 sampai 127." % (n + 1))
+        res.append([sl, ra, s1, p1, s2, p2, o])
+    return res
+
+
+def build_charms(plain, charms):
+    """Tulis ulang daftar talisman. Talisman lama (indeks_asli >= 0) mempertahankan byte lainnya; yang baru dibuat bersih."""
+    charms = clean_charms(charms)
+    old = read_charms(plain)
+    blocks = {c[6]: bytes(plain[CH_BASE + c[6] * CH_STEP: CH_BASE + (c[6] + 1) * CH_STEP]) for c in old}
+    out = bytearray(plain)
+    for i in range(max(len(old), len(charms))):  # kosongkan blok yang tidak dipakai lagi
+        if i >= len(charms):
+            o = CH_BASE + i * CH_STEP
+            out[o:o + CH_STEP] = bytes(CH_STEP)
+    for i, (sl, ra, s1, p1, s2, p2, oi) in enumerate(charms):
+        blk = bytearray(blocks.get(oi, bytes([CH_TYPE]) + bytes(CH_STEP - 1)))
+        blk[0], blk[1], blk[2] = CH_TYPE, sl, ra
+        blk[4], blk[5], blk[6], blk[7] = s1, p1 & 255, s2, p2 & 255
+        o = CH_BASE + i * CH_STEP
+        out[o:o + CH_STEP] = blk
+    return out, charms
+
+
 # ------------------------------------------------------------ Antarmuka ke server ---
 def decode(raw):
     return bytes(raw)
@@ -1816,7 +1900,7 @@ def read_box(plain):
     return out
 
 
-def build(plain0, slots, zenny=None):
+def build(plain0, slots, zenny=None, charms=None):
     if not isinstance(slots, list) or len(slots) > SLOTS:
         raise ValueError("Data slot tidak valid.")
     plain = bytearray(plain0)
@@ -1832,8 +1916,13 @@ def build(plain0, slots, zenny=None):
         if i < len(slots) and not (1 <= iid <= MAXID and 1 <= cnt <= 99):
             raise ValueError("Slot %d: ID harus 1-%d, jumlah 1-99." % (i + 1, MAXID))
         struct.pack_into("<HH", plain, BOX + i * 4, iid, cnt)
+    cl = None
+    if charms is not None:
+        plain, cl = build_charms(plain, charms)
     out = encode(plain)
     chk = decode(out)
+    if cl is not None and [c[:6] for c in read_charms(chk)] != [c[:6] for c in cl]:
+        raise ValueError("Verifikasi talisman gagal, tidak ditulis.")
     if read_box(chk) != [[int(a), int(b)] for a, b in slots]:
         raise ValueError("Verifikasi gagal, tidak ditulis.")
     if zenny is not None and read_zenny(chk) != zenny:
