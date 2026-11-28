@@ -1971,3 +1971,9 @@ def names_ui():
 
 def meta_ui():
     return {"ic": [""] * ID_SHIFT + META3["ic"], "gr": ["misc"] * ID_SHIFT + META3["gr"]}
+
+
+try:
+    from mh3u_skillinfo import SKILL_INFO3
+except ImportError:  # keterangan skill opsional
+    SKILL_INFO3 = {}

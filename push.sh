@@ -2,7 +2,7 @@
 # Pakai (di Termux, dalam folder proyek ini): sh push.sh [url-repo] ["pesan commit"]
 # Aman untuk repo yang sudah ada: riwayat GitHub dipertahankan, hanya perubahan yang dikirim.
 REPO="${1:-https://github.com/Dsya/MH34_SE.git}"
-MSG="${2:-MH34 SE: lengkapi editor Talisman MH3U}"
+MSG="${2:-MH34 SE: keterangan skill di editor Talisman}"
 if [ ! -d .git ]; then
   git init -q
   git checkout -B main

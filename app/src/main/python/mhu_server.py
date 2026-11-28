@@ -75,7 +75,7 @@ class H(BaseHTTPRequestHandler):
         meta = mod.meta_ui()
         ch = {}
         if ok and ST["game"] == "mh3u":
-            ch = {"charms": mod.read_charms(ST["plain"]), "skills": {str(k): v for k, v in mod.SKILLS3.items()}, "chmax": mod.CH_MAX}
+            ch = {"charms": mod.read_charms(ST["plain"]), "skills": {str(k): v for k, v in mod.SKILLS3.items()}, "skinfo": {str(k): v for k, v in mod.SKILL_INFO3.items()}, "chmax": mod.CH_MAX}
         return {**ch, "loaded": ok, "fname": ST["fname"], "canSave": bool(ST["path"]),
                 "game": ST["game"], "gname": mod.NAME, "maxs": mod.SLOTS, "maxid": mod.MAXID,
                 "slots": mod.read_box(ST["plain"]) if ok else [], "names": mod.names_ui(),
@@ -206,6 +206,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mu)}
 .chr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:5px 0;padding:9px 11px;background:linear-gradient(180deg,var(--cell2),var(--cell));color:var(--tx);border:1px solid var(--bd);font-weight:400;border-radius:11px}
 .chr:hover{border-color:var(--ac)}.chn{flex:none;min-width:34px;color:var(--mu);font:700 12px ui-monospace,monospace}
 .chs{flex:1;min-width:0;line-height:1.3}.chm{flex:none;font-size:12px;color:var(--mu);text-align:right}
+.sd{font-size:12.5px;line-height:1.4;color:var(--mu);margin:-2px 0 12px;padding:0 2px}.sd b{color:var(--tx);font-weight:600}.sd i{opacity:.8}
 .fld{display:flex;flex-direction:column;gap:3px;flex:1;min-width:110px}.fld small{font-size:12px}
 .sh.cs{max-width:480px;max-height:92vh;overflow:auto}#cw{color:var(--bad);min-height:1.2em}
 </style></head><body>
@@ -272,8 +273,10 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mu)}
  <h2 id="cht"></h2><small id="chd"></small>
  <div class="r"><div class="fld"><small>Skill 1</small><select id="cs1"></select></div><div class="fld" style="flex:none;min-width:0;width:72px"><small>ID (hex)</small><input id="ci1" maxlength="2" style="text-align:center"></div></div>
  <div class="step" style="margin:8px 0"><button class="g" data-c="1" data-d="-5">−5</button><button class="g" data-c="1" data-d="-1">−1</button><input id="cp1" type="number" min="-127" max="127" inputmode="numeric"><button class="g" data-c="1" data-d="1">+1</button><button class="g" data-c="1" data-d="5">+5</button></div>
+ <div class="sd" id="sd1"></div>
  <div class="r"><div class="fld"><small>Skill 2</small><select id="cs2"></select></div><div class="fld" style="flex:none;min-width:0;width:72px"><small>ID (hex)</small><input id="ci2" maxlength="2" style="text-align:center"></div></div>
  <div class="step" style="margin:8px 0"><button class="g" data-c="2" data-d="-5">−5</button><button class="g" data-c="2" data-d="-1">−1</button><input id="cp2" type="number" min="-127" max="127" inputmode="numeric"><button class="g" data-c="2" data-d="1">+1</button><button class="g" data-c="2" data-d="5">+5</button></div>
+ <div class="sd" id="sd2"></div>
  <div class="r"><div class="fld"><small>Slot dekorasi</small><select id="csl"><option>0</option><option>1</option><option>2</option><option>3</option></select></div>
   <div class="fld"><small>Rarity</small><select id="cra"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></div></div>
  <div class="r"><select id="cpre" class="f"></select><button id="capp" class="g">Pakai preset</button></div>
@@ -298,7 +301,7 @@ async function api(p,opt){const r=await fetch(p,opt);if(!r.ok){let e='Gagal';try
 function setDirty(){dirty=true;$('fn').textContent=fname+' •'}
 function setMeta(s){names=s.names||names;ic=s.ic||ic;gr=s.gr||gr;if(s.groups){GM={};s.groups.forEach(g=>GM[g[0]]={l:g[1],s:g[2],c:g[3]});GL=s.groups}}
 function apply(s){setMeta(s);if(!s.loaded)return;slots=s.slots;zenny=s.zenny||0;$('zn').value=zenny;MAXS=s.maxs||1400;MAXID=s.maxid||1935;$('mx').textContent=MAXID;$('ttl').textContent='MH34U Saved Editor';$('g3').hidden=s.game!=='mh3u';document.querySelector('#p2 details').open=false;can=s.canSave;fname=s.fname||'user1';dirty=false;
- $('ld').hidden=true;$('app').hidden=false;$('dl').hidden=false;$('t3').hidden=s.game!=='mh3u';charms=s.charms||[];SK=s.skills||{};CHMAX=s.chmax||406;if(s.game!=='mh3u')tab(1);render();renderCat();renderCh()}
+ $('ld').hidden=true;$('app').hidden=false;$('dl').hidden=false;$('t3').hidden=s.game!=='mh3u';charms=s.charms||[];SK=s.skills||{};SI=s.skinfo||{};CHMAX=s.chmax||406;if(s.game!=='mh3u')tab(1);render();renderCat();renderCh()}
 
 /* ---------- tab Isi Box ---------- */
 function boxIdx(){const q=flt.trim().toLowerCase();if(!q)return null;const o=[];
@@ -381,11 +384,12 @@ $('ad').onclick=()=>{try{add(parseIds($('ids').value),cnt1($('n1')))}catch(x){ms
 
 
 /* ---------- tab Talisman (MH3U) ---------- */
-let charms=[],SK={},CHMAX=406,ccur=-1,chq='';
+let charms=[],SK={},SI={},CHMAX=406,ccur=-1,chq='';
 const PRE=[['Auto-Guard +10 / Guard +15',[0x25,10,0x23,15]],['Evade Dist +15 / Evasion +15',[0x20,15,0x1F,15]],['Wide-Range +20 / FastCharge +10',[0x52,20,0x11,10]],['Attack +20 / Defense +20',[0x0B,20,0x0C,20]],['Gluttony +15 / Carving +15',[0x55,15,0x60,15]],['Sharpness +15 / Handicraft +15',[0x32,15,0x33,15]],['Expert +15 / Attack +15',[0x12,15,0x0B,15]],['Normal S+ +15 / Pierce S+ +15',[0x40,15,0x41,15]],['Gathering +15 / Carving +15',[0x5A,15,0x60,15]],['Guts +15 / Spirit +15',[0x76,15,0x70,15]]];
 const CH3=()=>$('t3').hidden?undefined:charms;
 const hx=n=>n.toString(16).toUpperCase().padStart(2,'0');
 const skn=id=>id===0?'(kosong)':(SK[id]||('Skill 0x'+hx(id)+' (?)'));
+const skd=id=>{if(!id)return'';const s=SI[id];return s?'<b>'+esc(s[0])+'</b> · '+esc(s[1])+(s[2]?' <i>(perkiraan)</i>':''):'Keterangan belum tersedia.'};
 const sgn=p=>(p>0?'+':'')+p;
 function renderCh(){
  $('chcnt').textContent=charms.length+' / '+CHMAX+' talisman';$('chbar').style.width=(charms.length/CHMAX*100)+'%';
@@ -395,7 +399,7 @@ function renderCh(){
  $('chlist').innerHTML=h||'<p class="mu">Tidak ada talisman yang cocok.</p>'}
 function skOpts(){let o='<option value="0">(kosong)</option>';Object.entries(SK).sort((a,b)=>a[0]-b[0]).forEach(([k,v])=>o+='<option value="'+k+'">'+hx(+k)+' · '+esc(v)+'</option>');return o}
 function updCs(){const c=charms[ccur];if(!c)return;
- [1,2].forEach(k=>{const id=c[k*2];$('cs'+k).innerHTML=skOpts()+((id&&!SK[id])?'<option value="'+id+'">'+esc(skn(id))+'</option>':'');$('cs'+k).value=id;$('ci'+k).value=hx(id);$('cp'+k).value=c[k*2+1]});
+ [1,2].forEach(k=>{const id=c[k*2];$('cs'+k).innerHTML=skOpts()+((id&&!SK[id])?'<option value="'+id+'">'+esc(skn(id))+'</option>':'');$('cs'+k).value=id;$('ci'+k).value=hx(id);$('cp'+k).value=c[k*2+1];$('sd'+k).innerHTML=skd(id)});
  $('csl').value=c[0];$('cra').value=c[1];$('cht').textContent='Talisman #'+(ccur+1);$('chd').textContent=(c[6]>=0?'Sudah ada di save':'Baru, belum tersimpan');
  $('cw').textContent=(Math.abs(c[3])>20||Math.abs(c[5])>20)?'Poin di atas 20 belum diuji di game; kalau talisman aneh, kembalikan ke nilai wajar.':'';renderCh()}
 function openCs(i){ccur=i;$('cpre').innerHTML=PRE.map((p,k)=>'<option value="'+k+'">'+esc(p[0])+'</option>').join('');updCs();$('csheet').hidden=false}
