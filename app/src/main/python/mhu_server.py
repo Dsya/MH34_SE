@@ -206,7 +206,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mu)}
 .chr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:5px 0;padding:9px 11px;background:linear-gradient(180deg,var(--cell2),var(--cell));color:var(--tx);border:1px solid var(--bd);font-weight:400;border-radius:11px}
 .chr:hover{border-color:var(--ac)}.chn{flex:none;min-width:34px;color:var(--mu);font:700 12px ui-monospace,monospace}
 .chs{flex:1;min-width:0;line-height:1.3}.chm{flex:none;font-size:12px;color:var(--mu);text-align:right}
-.sd{font-size:12.5px;line-height:1.4;color:var(--mu);margin:-2px 0 12px;padding:0 2px}.sd b{color:var(--tx);font-weight:600}.sd i{opacity:.8}
+.sd{font-size:12.5px;line-height:1.4;color:var(--mu);margin:-2px 0 12px;padding:0 2px}.sd b{color:var(--tx);font-weight:600}.sd i{opacity:.8}.sd .st{margin-top:4px;font-size:11.5px;opacity:.85}.sd .st .on{color:var(--tx);font-weight:600}
 .fld{display:flex;flex-direction:column;gap:3px;flex:1;min-width:110px}.fld small{font-size:12px}
 .sh.cs{max-width:480px;max-height:92vh;overflow:auto}#cw{color:var(--bad);min-height:1.2em}
 </style></head><body>
@@ -389,7 +389,16 @@ const PRE=[['Auto-Guard +10 / Guard +15',[0x25,10,0x23,15]],['Evade Dist +15 / E
 const CH3=()=>$('t3').hidden?undefined:charms;
 const hx=n=>n.toString(16).toUpperCase().padStart(2,'0');
 const skn=id=>id===0?'(kosong)':(SK[id]||('Skill 0x'+hx(id)+' (?)'));
-const skd=id=>{if(!id)return'';const s=SI[id];return s?'<b>'+esc(s[0])+'</b> · '+esc(s[1])+(s[2]?' <i>(perkiraan)</i>':''):'Keterangan belum tersedia.'};
+const skd=(id,p)=>{if(!id)return'';const s=SI[id];if(!s)return'Keterangan belum tersedia.';const T=s.t||[];
+ if(!T.length)return esc(s.g||'Keterangan belum tersedia.')+(s.u?' <i>(perkiraan)</i>':'');
+ let act=null;T.forEach(t=>{if(p>0?(t[0]>0&&t[0]<=p):(p<0&&t[0]<0&&t[0]>=p)){if(!act||Math.abs(t[0])>Math.abs(act[0]))act=t}});
+ const pos=T.filter(t=>t[0]>0),neg=T.filter(t=>t[0]<0);let h;
+ if(act)h='<b>'+esc(act[1])+'</b> · '+esc(act[2]);
+ else if(p===0)h='Poin 0: tidak ada efek.';
+ else if(p>0)h=pos.length?'Belum aktif, butuh minimal +'+Math.min(...pos.map(t=>t[0]))+'.':'Tidak ada efek positif.';
+ else h=neg.length?'Belum aktif, butuh −'+Math.min(...neg.map(t=>-t[0]))+' atau lebih rendah.':'Poin minus tidak berefek (skill ini tidak punya versi negatif).';
+ const L=[...T].sort((a,b)=>(b[0]>0)-(a[0]>0)||Math.abs(a[0])-Math.abs(b[0]));
+ return h+'<div class="st">'+L.map(t=>'<span'+(t===act?' class="on"':'')+'>'+(t[0]>0?'+':'−')+Math.abs(t[0])+' '+esc(t[1])+'</span>').join(' · ')+'</div>'};
 const sgn=p=>(p>0?'+':'')+p;
 function renderCh(){
  $('chcnt').textContent=charms.length+' / '+CHMAX+' talisman';$('chbar').style.width=(charms.length/CHMAX*100)+'%';
@@ -399,7 +408,7 @@ function renderCh(){
  $('chlist').innerHTML=h||'<p class="mu">Tidak ada talisman yang cocok.</p>'}
 function skOpts(){let o='<option value="0">(kosong)</option>';Object.entries(SK).sort((a,b)=>a[0]-b[0]).forEach(([k,v])=>o+='<option value="'+k+'">'+hx(+k)+' · '+esc(v)+'</option>');return o}
 function updCs(){const c=charms[ccur];if(!c)return;
- [1,2].forEach(k=>{const id=c[k*2];$('cs'+k).innerHTML=skOpts()+((id&&!SK[id])?'<option value="'+id+'">'+esc(skn(id))+'</option>':'');$('cs'+k).value=id;$('ci'+k).value=hx(id);$('cp'+k).value=c[k*2+1];$('sd'+k).innerHTML=skd(id)});
+ [1,2].forEach(k=>{const id=c[k*2];$('cs'+k).innerHTML=skOpts()+((id&&!SK[id])?'<option value="'+id+'">'+esc(skn(id))+'</option>':'');$('cs'+k).value=id;$('ci'+k).value=hx(id);$('cp'+k).value=c[k*2+1];$('sd'+k).innerHTML=skd(id,c[k*2+1])});
  $('csl').value=c[0];$('cra').value=c[1];$('cht').textContent='Talisman #'+(ccur+1);$('chd').textContent=(c[6]>=0?'Sudah ada di save':'Baru, belum tersimpan');
  $('cw').textContent=(Math.abs(c[3])>20||Math.abs(c[5])>20)?'Poin di atas 20 belum diuji di game; kalau talisman aneh, kembalikan ke nilai wajar.':'';renderCh()}
 function openCs(i){ccur=i;$('cpre').innerHTML=PRE.map((p,k)=>'<option value="'+k+'">'+esc(p[0])+'</option>').join('');updCs();$('csheet').hidden=false}
