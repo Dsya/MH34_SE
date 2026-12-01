@@ -75,7 +75,7 @@ class H(BaseHTTPRequestHandler):
         meta = mod.meta_ui()
         ch = {}
         if ok and ST["game"] == "mh3u":
-            ch = {"charms": mod.read_charms(ST["plain"]), "skills": {str(k): v for k, v in mod.SKILLS3.items()}, "skinfo": {str(k): v for k, v in mod.SKILL_INFO3.items()}, "chmax": mod.CH_MAX}
+            ch = {"charms": mod.read_charms(ST["plain"]), "skills": {str(k): v for k, v in mod.SKILLS3.items()}, "skinfo": {str(k): v for k, v in mod.SKILL_INFO3.items()}, "chmax": mod.charm_cap(ST["plain"])}
         return {**ch, "loaded": ok, "fname": ST["fname"], "canSave": bool(ST["path"]),
                 "game": ST["game"], "gname": mod.NAME, "maxs": mod.SLOTS, "maxid": mod.MAXID,
                 "slots": mod.read_box(ST["plain"]) if ok else [], "names": mod.names_ui(),

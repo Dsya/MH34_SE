@@ -1797,7 +1797,8 @@ def build_meta3():
 CH_BASE = 0x138C
 CH_STEP = 16
 CH_END = 0x2CEC   # setelah ini ada data lain; area kosong di antara talisman terakhir dan batas ini
-CH_MAX = (CH_END - CH_BASE) // CH_STEP
+EQ_BASE = 0x112C  # awal array box peralatan (senjata, lalu armor, lalu talisman); 38 blok sebelum CH_BASE di save contoh
+CH_MAX = (CH_END - EQ_BASE) // CH_STEP  # batas atas teoretis; batas sebenarnya per save: charm_cap()
 CH_TYPE = 6
 
 # ID skill (hex) -> nama. Lengkap 0x01-0x7E (126 skill). ID = urutan baris skills.txt (data MH3U Save Editor GUI) + 1; sudah dicocokkan dengan
@@ -1842,11 +1843,33 @@ def _s8(v):
     return v - 256 if v > 127 else v
 
 
+def _is_charm(plain, o):
+    return plain[o] == CH_TYPE and plain[o + 1] <= 3 and 1 <= plain[o + 2] <= 10 and plain[o + 3] == 0
+
+
+def charm_base(plain):
+    """Awal daftar talisman. Box peralatan berurutan: senjata (tipe 07+), armor (tipe 01-05), lalu talisman (tipe 06),
+    jadi awalnya bergantung jumlah senjata/armor. Dicari dari awal array (EQ_BASE): blok talisman valid pertama;
+    kalau belum ada talisman sama sekali, awalnya = blok kosong pertama setelah senjata/armor."""
+    for o in range(EQ_BASE, CH_END, CH_STEP):
+        if _is_charm(plain, o):
+            return o
+        if not any(plain[o:o + CH_STEP]):
+            return o
+    return CH_END
+
+
+def charm_cap(plain):
+    """Jumlah talisman maksimal yang muat di save ini."""
+    return (CH_END - charm_base(plain)) // CH_STEP
+
+
 def read_charms(plain):
-    """Daftar talisman: [slot, rarity, skill1, poin1, skill2, poin2, indeks_asli]."""
+    """Daftar talisman: [slot, rarity, skill1, poin1, skill2, poin2, indeks_asli]. indeks_asli relatif ke awal daftar."""
     out = []
-    for i in range(CH_MAX):
-        o = CH_BASE + i * CH_STEP
+    base = charm_base(plain)
+    for i in range((CH_END - base) // CH_STEP):
+        o = base + i * CH_STEP
         if plain[o] != CH_TYPE:
             break
         out.append([plain[o + 1], plain[o + 2], plain[o + 4], _s8(plain[o + 5]), plain[o + 6], _s8(plain[o + 7]), i])
@@ -1878,18 +1901,26 @@ def clean_charms(charms):
 def build_charms(plain, charms):
     """Tulis ulang daftar talisman. Talisman lama (indeks_asli >= 0) mempertahankan byte lainnya; yang baru dibuat bersih."""
     charms = clean_charms(charms)
+    base = charm_base(plain)
     old = read_charms(plain)
-    blocks = {c[6]: bytes(plain[CH_BASE + c[6] * CH_STEP: CH_BASE + (c[6] + 1) * CH_STEP]) for c in old}
+    cap = (CH_END - base) // CH_STEP
+    if len(charms) > cap:
+        raise ValueError("Talisman maksimal %d pada save ini." % cap)
+    for i in range(len(old), len(charms)):  # jangan menimpa data lain tepat setelah daftar talisman
+        o = base + i * CH_STEP
+        if any(plain[o:o + CH_STEP]):
+            raise ValueError("Tidak ada ruang kosong setelah talisman terakhir (data lain menghalangi). Maksimal %d talisman." % len(old))
+    blocks = {c[6]: bytes(plain[base + c[6] * CH_STEP: base + (c[6] + 1) * CH_STEP]) for c in old}
     out = bytearray(plain)
     for i in range(max(len(old), len(charms))):  # kosongkan blok yang tidak dipakai lagi
         if i >= len(charms):
-            o = CH_BASE + i * CH_STEP
+            o = base + i * CH_STEP
             out[o:o + CH_STEP] = bytes(CH_STEP)
     for i, (sl, ra, s1, p1, s2, p2, oi) in enumerate(charms):
         blk = bytearray(blocks.get(oi, bytes([CH_TYPE]) + bytes(CH_STEP - 1)))
         blk[0], blk[1], blk[2] = CH_TYPE, sl, ra
         blk[4], blk[5], blk[6], blk[7] = s1, p1 & 255, s2, p2 & 255
-        o = CH_BASE + i * CH_STEP
+        o = base + i * CH_STEP
         out[o:o + CH_STEP] = blk
     return out, charms
 
